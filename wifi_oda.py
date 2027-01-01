@@ -41,7 +41,7 @@ def veri():
     simdi = time.time()
     with kilit:
         onceki = son["zaman"]
-        son.update(kod=kod, zaman=simdi, ham={k: j.get(k) for k in ("skor", "esik", "seviye", "rssi", "hz")})
+        son.update(kod=kod, zaman=simdi, ham={k: j.get(k) for k in ("skor", "esik", "seviye", "rssi", "hz", "kalib", "kalib_suruyor", "nokta", "bos_kalibreli")})
         c = _db()
         # uzun kesintiden sonra açık parçayı sürdürme
         if acik["id"] and simdi - onceki > ZAMAN_ASIMI:
@@ -55,7 +55,37 @@ def veri():
                 yeni = c.execute("INSERT INTO parca (bas, bit, kod) VALUES (?,?,?)", (simdi, simdi, kod)).lastrowid
                 acik.update(id=yeni, kod=kod)
         c.commit(); c.close()
-    return jsonify(durum="ok")
+        cevap = {"durum": "ok"}
+        if bekleyen["komut"] and simdi - bekleyen["zaman"] < 60:
+            cevap["komut"] = bekleyen["komut"]
+        bekleyen.update(komut=None, zaman=0)
+    return jsonify(cevap)
+
+
+KOMUTLAR = {"bos": "boş oda kalibrasyonu", "hrk": "hareketsiz noktası ekleme", "sil": "hareketsiz noktalarını silme"}
+bekleyen = {"komut": None, "zaman": 0}
+hatali = {}  # ip -> [zamanlar]
+
+
+@bp.post("/wifi/kalibre")
+def kalibre():
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    simdi = time.time()
+    hatali[ip] = [t for t in hatali.get(ip, []) if simdi - t < 600]
+    if len(hatali[ip]) >= 5:
+        return jsonify(durum="hata", mesaj="Çok fazla hatalı deneme. 10 dakika sonra tekrar deneyin."), 429
+    j = request.get_json(silent=True) or {}
+    if str(j.get("sifre", "")) != os.environ.get("WIFI_KALIB_SIFRE", "1234"):
+        hatali[ip].append(simdi)
+        return jsonify(durum="hata", mesaj="Şifre yanlış."), 403
+    komut = j.get("komut")
+    if komut not in KOMUTLAR:
+        return jsonify(durum="hata", mesaj="Geçersiz komut."), 400
+    with kilit:
+        if not (son["kod"] is not None and simdi - son["zaman"] < ZAMAN_ASIMI):
+            return jsonify(durum="hata", mesaj="Kart şu an bağlı değil."), 409
+        bekleyen.update(komut=komut, zaman=simdi)
+    return jsonify(durum="ok", mesaj=KOMUTLAR[komut].capitalize() + " isteği karta gönderiliyor.")
 
 
 @bp.get("/wifi")
@@ -77,6 +107,7 @@ def durum():
 
 @bp.get("/wifi/gecmis")
 def gecmis():
+    """Seçilen günün durum değişimleri: her satır bir durumun başladığı ve bittiği dakika."""
     gun = request.args.get("gun") or datetime.now(TR).strftime("%Y-%m-%d")
     try:
         g0 = datetime.strptime(gun, "%Y-%m-%d").replace(tzinfo=TR)
@@ -88,17 +119,27 @@ def gecmis():
     gunler = sorted({datetime.fromtimestamp(r[0], TR).strftime("%Y-%m-%d")
                      for r in c.execute("SELECT bas FROM parca")}, reverse=True)[:14]
     c.close()
-    saat = lambda t: datetime.fromtimestamp(t, TR).strftime("%H:%M:%S")
-    saatler = []
-    for h in range(24):
-        a, b = t0 + h * 3600, t0 + (h + 1) * 3600
-        dk = {"hareketli": 0.0, "hareketsiz": 0.0, "bos": 0.0}
-        parcalar = []
-        for bas, bit, kod in rows:
-            x, y = max(bas, a), min(bit, b)
-            if y - x < 1:
-                continue
-            dk[["bos", "hareketsiz", "hareketli"][kod]] += (y - x) / 60
-            parcalar.append({"bas": saat(x), "bit": saat(y), "durum": ADLAR[kod], "sn": round(y - x)})
-        saatler.append({"saat": h, "dk": {k: round(v, 1) for k, v in dk.items()}, "parcalar": parcalar})
-    return jsonify(gun=gun, saatler=saatler, gunler=gunler)
+    # 20 s'den kısa sıçramaları önceki duruma kat, aynı durumda ardışık parçaları birleştir
+    def birlestir(liste):
+        out = []
+        for o in liste:
+            if out and out[-1]["kod"] == o["kod"] and o["bas"] - out[-1]["bit"] <= ZAMAN_ASIMI:
+                out[-1]["bit"] = o["bit"]
+            else:
+                out.append(dict(o))
+        return out
+    olay = birlestir([{"bas": max(b, t0), "bit": min(e, t1), "kod": k} for b, e, k in rows])
+    temiz = []
+    for o in olay:
+        if temiz and o["bit"] - o["bas"] < 20 and o["bas"] - temiz[-1]["bit"] <= ZAMAN_ASIMI:
+            temiz[-1]["bit"] = o["bit"]
+        else:
+            temiz.append(o)
+    olay = birlestir(temiz)
+    dk = lambda t: datetime.fromtimestamp(t, TR).strftime("%H:%M")
+    simdi = time.time()
+    liste = [{"bas": dk(o["bas"]), "bit": dk(o["bit"]), "durum": ADLAR[o["kod"]],
+              "dakika": max(1, round((o["bit"] - o["bas"]) / 60)), "suruyor": simdi - o["bit"] < ZAMAN_ASIMI}
+             for o in olay]
+    toplam = {ADLAR[k]: round(sum(o["bit"] - o["bas"] for o in olay if o["kod"] == k) / 60) for k in (0, 1, 2)}
+    return jsonify(gun=gun, olaylar=liste[::-1], toplam=toplam, gunler=gunler)

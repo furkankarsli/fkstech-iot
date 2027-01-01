@@ -14,108 +14,142 @@
   #kart { border-radius:16px; color:#fff; padding:28px 20px; text-align:center; background:var(--yok); transition:background .3s }
   #kart .buyuk { font-size:34px; font-weight:700 }
   #kart .kucuk { font-size:14px; opacity:.9; margin-top:6px }
-  .olcum { display:flex; gap:8px; margin:12px 0 24px; flex-wrap:wrap }
+  #kalibBilgi { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:10px; padding:10px 12px; font-size:14px; margin:12px 0 0; display:none }
+  .olcum { display:flex; gap:8px; margin:12px 0 20px; flex-wrap:wrap }
   .olcum div { flex:1; min-width:120px; background:#fff; border-radius:10px; padding:10px 12px; font-size:13px; color:#374151 }
   .olcum b { display:block; font-size:17px; color:#111827 }
-  details.ana { background:#fff; border-radius:14px; padding:4px 14px }
+  details.ana { background:#fff; border-radius:14px; padding:4px 14px; margin-bottom:14px }
   details.ana > summary { font-weight:600; font-size:16px; padding:12px 0; cursor:pointer }
   .arac { display:flex; gap:8px; align-items:center; margin:4px 0 12px; font-size:14px }
-  select { font-size:14px; padding:4px 6px }
-  .ozet { display:flex; gap:12px; font-size:13px; margin-bottom:10px; flex-wrap:wrap }
+  select, input { font-size:15px; padding:6px 8px; border:1px solid #d1d5db; border-radius:8px }
+  .ozet { display:flex; gap:14px; font-size:13px; margin-bottom:10px; flex-wrap:wrap }
   .ozet span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; background:var(--r) }
-  details.saat { border-top:1px solid #e5e7eb }
-  details.saat > summary { list-style:none; display:grid; grid-template-columns:54px 1fr 150px; gap:10px; align-items:center; padding:8px 0; cursor:pointer; font-size:14px }
-  details.saat > summary::-webkit-details-marker { display:none }
-  .cubuk { display:flex; height:14px; border-radius:4px; overflow:hidden; background:#e5e7eb }
-  .cubuk i { display:block; height:100% }
-  .dk { font-size:12px; color:#6b7280; text-align:right }
-  table { width:100%; border-collapse:collapse; font-size:13px; margin:0 0 10px }
-  td { padding:3px 4px; border-bottom:1px solid #f3f4f6 }
-  .nokta { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin-bottom:10px }
+  th { text-align:left; font-size:12px; color:#6b7280; font-weight:600; padding:6px 4px; border-bottom:1px solid #e5e7eb }
+  td { padding:7px 4px; border-bottom:1px solid #f3f4f6 }
+  td.sure { text-align:right; color:#374151 }
+  .etiket { display:inline-block; padding:2px 9px; border-radius:999px; color:#fff; font-size:13px }
+  .simdi { font-size:12px; color:#16a34a }
   .bos-yok { color:#9ca3af; font-size:13px; padding:6px 0 10px }
+  .dugmeler { display:grid; grid-template-columns:1fr; gap:8px; margin:10px 0 }
+  .dugmeler button { font-size:15px; padding:12px; border:0; border-radius:10px; background:#1f4e78; color:#fff; cursor:pointer; text-align:left }
+  .dugmeler button small { display:block; opacity:.85; font-size:12px; margin-top:3px }
+  .dugmeler button.sil { background:#6b7280 }
+  #kalibSonuc { font-size:14px; margin:6px 0 12px; min-height:1em }
+  .not { font-size:13px; color:#4b5563; line-height:1.5; margin:4px 0 12px }
   footer { color:#9ca3af; font-size:12px; margin-top:18px; text-align:center }
 </style>
 </head>
 <body>
 <main>
   <h1>Oda durumu</h1>
-  <p class="alt">ESP32 kartı, odadaki Wi-Fi sinyalindeki değişimden hareketi algılar. Kamera ya da giyilebilir cihaz yoktur.</p>
+  <p class="alt">ESP32 kartı, odadaki Wi-Fi sinyalindeki değişimden kişiyi algılar. Kamera ya da giyilebilir cihaz yoktur.</p>
 
   <div id="kart"><div class="buyuk" id="durum">Bağlanıyor…</div><div class="kucuk" id="son"></div></div>
+  <div id="kalibBilgi"></div>
 
   <div class="olcum">
     <div>Hareket skoru<b id="skor">–</b></div>
-    <div>Eşik<b id="esik">–</b></div>
+    <div>Hareket eşiği<b id="esik">–</b></div>
     <div>Profil seviyesi<b id="seviye">–</b></div>
-    <div>Sinyal<b id="rssi">–</b></div>
+    <div>Hareketsiz noktası<b id="nokta">–</b></div>
   </div>
 
   <details class="ana" open>
-    <summary>Geçmiş: saat saat oda durumu</summary>
+    <summary>Geçmiş: durum ne zaman başladı, ne zaman değişti</summary>
     <div class="arac">Gün: <select id="gun"></select></div>
     <div class="ozet">
       <span style="--r:var(--hrk)">Hareketli <b id="t_hrk">0</b> dk</span>
       <span style="--r:var(--hsz)">Hareketsiz <b id="t_hsz">0</b> dk</span>
       <span style="--r:var(--bos)">Boş <b id="t_bos">0</b> dk</span>
     </div>
-    <div id="saatler"></div>
+    <table><thead><tr><th>Başladı</th><th>Bitti</th><th>Durum</th><th style="text-align:right">Süre</th></tr></thead>
+      <tbody id="olaylar"></tbody></table>
   </details>
 
-  <footer>Sayfa 1 saniyede bir, geçmiş 1 dakikada bir yenilenir. Bir saate tıklayınca o saatteki durum değişimleri açılır.</footer>
+  <details class="ana">
+    <summary>Kalibrasyon (şifreli)</summary>
+    <p class="not">
+      <b>1. Boş oda:</b> Düğmeye basınca 30 saniye içinde odadan çıkın, 20 saniyelik ölçüm bitene kadar içeri girmeyin.
+      Ölçüm sırasında hareket algılanırsa kalibrasyon kaydedilmez.<br>
+      <b>2. Hareketsiz noktası:</b> Düğmeye basınca 10 saniye içinde oturacağınız yere geçin ve 20 saniye kıpırdamayın.
+      Kart bu noktayı boş oda ölçümleriyle sınar, boş odadan ayrılamıyorsa kaydetmez. Sık oturduğunuz her yer için tekrarlayın (en çok 4 nokta).
+    </p>
+    <input id="sifre" type="password" inputmode="numeric" placeholder="Şifre" autocomplete="off">
+    <div class="dugmeler">
+      <button onclick="kalibre('bos')">Boş oda kalibrasyonu<small>Önce bu yapılmalı</small></button>
+      <button onclick="kalibre('hrk')">Hareketsiz noktası ekle<small>Oturduğunuz yerde kıpırdamadan durun</small></button>
+      <button class="sil" onclick="kalibre('sil')">Hareketsiz noktalarını sil</button>
+    </div>
+    <div id="kalibSonuc"></div>
+  </details>
+
+  <footer>Anlık durum saniyede bir, geçmiş 30 saniyede bir yenilenir.</footer>
 </main>
 <script>
 const RENK = {"hareketli":"var(--hrk)","hareketsiz":"var(--hsz)","boş":"var(--bos)","veri yok":"var(--yok)"};
 const YAZI = {"hareketli":"ODA DOLU · hareket var","hareketsiz":"ODA DOLU · hareketsiz kişi","boş":"ODA BOŞ","veri yok":"Kart bağlı değil"};
+const AD = {"hareketli":"Hareketli","hareketsiz":"Hareketsiz","boş":"Boş"};
 const iki = n => String(n).padStart(2,"0");
-let acik = new Set();
+const $ = id => document.getElementById(id);
 
 async function canli(){
   try{
     const j = await (await fetch("/wifi/durum",{cache:"no-store"})).json();
-    document.getElementById("durum").textContent = YAZI[j.durum];
-    document.getElementById("kart").style.background = RENK[j.durum];
-    document.getElementById("son").textContent = j.son_okuma ? "Son okuma " + j.son_okuma : "";
+    const kalib = j.canli && j.kalib_suruyor;
+    $("durum").textContent = kalib ? "Kalibrasyon" : YAZI[j.durum];
+    $("kart").style.background = kalib ? "#1f4e78" : RENK[j.durum];
+    $("son").textContent = j.son_okuma ? "Son okuma " + j.son_okuma : "";
     const f = (v,n) => v==null ? "–" : Number(v).toFixed(n);
-    document.getElementById("skor").textContent = f(j.skor,4);
-    document.getElementById("esik").textContent = f(j.esik,4);
-    document.getElementById("seviye").textContent = f(j.seviye,2);
-    document.getElementById("rssi").textContent = j.rssi==null ? "–" : j.rssi + " dBm";
-  }catch(e){ document.getElementById("durum").textContent = "Sunucuya ulaşılamıyor"; }
+    $("skor").textContent = f(j.skor,4);
+    $("esik").textContent = f(j.esik,4);
+    $("seviye").textContent = j.nokta === 0 ? "–" : f(j.seviye,2);
+    $("nokta").textContent = j.nokta==null ? "–" : j.nokta;
+    const kb = $("kalibBilgi");
+    let metin = j.canli ? (j.kalib || "") : "";
+    if (j.canli && !metin && j.bos_kalibreli === 0) metin = "Bu oda için boş oda kalibrasyonu yapılmadı, sonuçlar güvenilir değil.";
+    else if (j.canli && !metin && j.nokta === 0) metin = "Hareketsiz noktası yok: hareketsiz duran kişi algılanmaz, yalnızca hareket algılanır.";
+    kb.textContent = metin; kb.style.display = metin ? "block" : "none";
+  }catch(e){ $("durum").textContent = "Sunucuya ulaşılamıyor"; }
 }
 
 async function gecmis(){
-  const sec = document.getElementById("gun");
+  const sec = $("gun");
   const q = sec.value ? "?gun=" + sec.value : "";
   const j = await (await fetch("/wifi/gecmis" + q,{cache:"no-store"})).json();
-  const bugun = new Date(); const bs = bugun.getFullYear()+"-"+iki(bugun.getMonth()+1)+"-"+iki(bugun.getDate());
+  const b = new Date(); const bs = b.getFullYear()+"-"+iki(b.getMonth()+1)+"-"+iki(b.getDate());
   const gunler = Array.from(new Set([bs, ...j.gunler])).sort().reverse();
   if (sec.options.length !== gunler.length){
     sec.innerHTML = gunler.map(g => `<option value="${g}">${g===bs?"Bugün ("+g+")":g}</option>`).join("");
     sec.value = j.gun;
   }
-  let T = {hareketli:0,hareketsiz:0,bos:0};
-  const kap = document.getElementById("saatler");
-  const html = j.saatler.filter(s => s.dk.hareketli+s.dk.hareketsiz+s.dk.bos > 0).reverse().map(s => {
-    T.hareketli += s.dk.hareketli; T.hareketsiz += s.dk.hareketsiz; T.bos += s.dk.bos;
-    const w = k => (s.dk[k]/60*100).toFixed(1);
-    const satir = s.parcalar.slice().reverse().map(p =>
-      `<tr><td>${p.bas} – ${p.bit}</td><td><span class="nokta" style="background:${RENK[p.durum]}"></span>${p.durum}</td><td style="text-align:right">${p.sn<60?p.sn+" sn":Math.round(p.sn/60)+" dk"}</td></tr>`).join("");
-    const id = j.gun + "-" + s.saat;
-    return `<details class="saat" data-id="${id}" ${acik.has(id)?"open":""}><summary><b>${iki(s.saat)}:00</b>
-      <div class="cubuk"><i style="width:${w("hareketli")}%;background:var(--hrk)"></i><i style="width:${w("hareketsiz")}%;background:var(--hsz)"></i><i style="width:${w("bos")}%;background:var(--bos)"></i></div>
-      <span class="dk">${Math.round(s.dk.hareketli)} / ${Math.round(s.dk.hareketsiz)} / ${Math.round(s.dk.bos)} dk</span></summary>
-      <table>${satir}</table></details>`;
-  }).join("");
-  kap.innerHTML = html || '<div class="bos-yok">Bu gün için kayıt yok.</div>';
-  kap.querySelectorAll("details.saat").forEach(d => d.addEventListener("toggle", () => d.open ? acik.add(d.dataset.id) : acik.delete(d.dataset.id)));
-  document.getElementById("t_hrk").textContent = Math.round(T.hareketli);
-  document.getElementById("t_hsz").textContent = Math.round(T.hareketsiz);
-  document.getElementById("t_bos").textContent = Math.round(T.bos);
+  $("olaylar").innerHTML = j.olaylar.length ? j.olaylar.map(o =>
+    `<tr><td><b>${o.bas}</b></td><td>${o.suruyor ? "<span class='simdi'>sürüyor</span>" : o.bit}</td>
+     <td><span class="etiket" style="background:${RENK[o.durum]}">${AD[o.durum]}</span></td>
+     <td class="sure">${o.dakika} dk</td></tr>`).join("")
+    : '<tr><td colspan="4" class="bos-yok">Bu gün için kayıt yok.</td></tr>';
+  $("t_hrk").textContent = j.toplam["hareketli"] || 0;
+  $("t_hsz").textContent = j.toplam["hareketsiz"] || 0;
+  $("t_bos").textContent = j.toplam["boş"] || 0;
 }
 
-document.getElementById("gun").addEventListener("change", gecmis);
+async function kalibre(komut){
+  const sifre = $("sifre").value;
+  const out = $("kalibSonuc");
+  if (!sifre){ out.textContent = "Önce şifreyi girin."; out.style.color = "#b91c1c"; return; }
+  if (komut === "sil" && !confirm("Bütün hareketsiz noktaları silinsin mi?")) return;
+  out.textContent = "Gönderiliyor…"; out.style.color = "#374151";
+  try{
+    const r = await fetch("/wifi/kalibre",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sifre, komut})});
+    const j = await r.json();
+    out.textContent = j.mesaj + (r.ok ? " Geri sayım ve sonuç üstteki turuncu kutuda görünecek." : "");
+    out.style.color = r.ok ? "#166534" : "#b91c1c";
+  }catch(e){ out.textContent = "Sunucuya ulaşılamadı."; out.style.color = "#b91c1c"; }
+}
+
+$("gun").addEventListener("change", gecmis);
 canli(); gecmis();
-setInterval(canli, 1000); setInterval(gecmis, 60000);
+setInterval(canli, 1000); setInterval(gecmis, 30000);
 </script>
 </body>
 </html>
