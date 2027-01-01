@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oda durumu · Wi-Fi ile algılama</title>
+<style>
+  :root { --hrk:#dc2626; --hsz:#ea580c; --bos:#16a34a; --yok:#6b7280; }
+  * { box-sizing:border-box }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:#f3f4f6; color:#111827 }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 40px }
+  h1 { font-size:20px; margin:0 0 4px }
+  .alt { color:#6b7280; font-size:14px; margin:0 0 18px }
+  #kart { border-radius:16px; color:#fff; padding:28px 20px; text-align:center; background:var(--yok); transition:background .3s }
+  #kart .buyuk { font-size:34px; font-weight:700 }
+  #kart .kucuk { font-size:14px; opacity:.9; margin-top:6px }
+  .olcum { display:flex; gap:8px; margin:12px 0 24px; flex-wrap:wrap }
+  .olcum div { flex:1; min-width:120px; background:#fff; border-radius:10px; padding:10px 12px; font-size:13px; color:#374151 }
+  .olcum b { display:block; font-size:17px; color:#111827 }
+  details.ana { background:#fff; border-radius:14px; padding:4px 14px }
+  details.ana > summary { font-weight:600; font-size:16px; padding:12px 0; cursor:pointer }
+  .arac { display:flex; gap:8px; align-items:center; margin:4px 0 12px; font-size:14px }
+  select { font-size:14px; padding:4px 6px }
+  .ozet { display:flex; gap:12px; font-size:13px; margin-bottom:10px; flex-wrap:wrap }
+  .ozet span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; background:var(--r) }
+  details.saat { border-top:1px solid #e5e7eb }
+  details.saat > summary { list-style:none; display:grid; grid-template-columns:54px 1fr 150px; gap:10px; align-items:center; padding:8px 0; cursor:pointer; font-size:14px }
+  details.saat > summary::-webkit-details-marker { display:none }
+  .cubuk { display:flex; height:14px; border-radius:4px; overflow:hidden; background:#e5e7eb }
+  .cubuk i { display:block; height:100% }
+  .dk { font-size:12px; color:#6b7280; text-align:right }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin:0 0 10px }
+  td { padding:3px 4px; border-bottom:1px solid #f3f4f6 }
+  .nokta { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px }
+  .bos-yok { color:#9ca3af; font-size:13px; padding:6px 0 10px }
+  footer { color:#9ca3af; font-size:12px; margin-top:18px; text-align:center }
+</style>
+</head>
+<body>
+<main>
+  <h1>Oda durumu</h1>
+  <p class="alt">ESP32 kartı, odadaki Wi-Fi sinyalindeki değişimden hareketi algılar. Kamera ya da giyilebilir cihaz yoktur.</p>
+
+  <div id="kart"><div class="buyuk" id="durum">Bağlanıyor…</div><div class="kucuk" id="son"></div></div>
+
+  <div class="olcum">
+    <div>Hareket skoru<b id="skor">–</b></div>
+    <div>Eşik<b id="esik">–</b></div>
+    <div>Profil seviyesi<b id="seviye">–</b></div>
+    <div>Sinyal<b id="rssi">–</b></div>
+  </div>
+
+  <details class="ana" open>
+    <summary>Geçmiş: saat saat oda durumu</summary>
+    <div class="arac">Gün: <select id="gun"></select></div>
+    <div class="ozet">
+      <span style="--r:var(--hrk)">Hareketli <b id="t_hrk">0</b> dk</span>
+      <span style="--r:var(--hsz)">Hareketsiz <b id="t_hsz">0</b> dk</span>
+      <span style="--r:var(--bos)">Boş <b id="t_bos">0</b> dk</span>
+    </div>
+    <div id="saatler"></div>
+  </details>
+
+  <footer>Sayfa 1 saniyede bir, geçmiş 1 dakikada bir yenilenir. Bir saate tıklayınca o saatteki durum değişimleri açılır.</footer>
+</main>
+<script>
+const RENK = {"hareketli":"var(--hrk)","hareketsiz":"var(--hsz)","boş":"var(--bos)","veri yok":"var(--yok)"};
+const YAZI = {"hareketli":"ODA DOLU · hareket var","hareketsiz":"ODA DOLU · hareketsiz kişi","boş":"ODA BOŞ","veri yok":"Kart bağlı değil"};
+const iki = n => String(n).padStart(2,"0");
+let acik = new Set();
+
+async function canli(){
+  try{
+    const j = await (await fetch("/wifi/durum",{cache:"no-store"})).json();
+    document.getElementById("durum").textContent = YAZI[j.durum];
+    document.getElementById("kart").style.background = RENK[j.durum];
+    document.getElementById("son").textContent = j.son_okuma ? "Son okuma " + j.son_okuma : "";
+    const f = (v,n) => v==null ? "–" : Number(v).toFixed(n);
+    document.getElementById("skor").textContent = f(j.skor,4);
+    document.getElementById("esik").textContent = f(j.esik,4);
+    document.getElementById("seviye").textContent = f(j.seviye,2);
+    document.getElementById("rssi").textContent = j.rssi==null ? "–" : j.rssi + " dBm";
+  }catch(e){ document.getElementById("durum").textContent = "Sunucuya ulaşılamıyor"; }
+}
+
+async function gecmis(){
+  const sec = document.getElementById("gun");
+  const q = sec.value ? "?gun=" + sec.value : "";
+  const j = await (await fetch("/wifi/gecmis" + q,{cache:"no-store"})).json();
+  const bugun = new Date(); const bs = bugun.getFullYear()+"-"+iki(bugun.getMonth()+1)+"-"+iki(bugun.getDate());
+  const gunler = Array.from(new Set([bs, ...j.gunler])).sort().reverse();
+  if (sec.options.length !== gunler.length){
+    sec.innerHTML = gunler.map(g => `<option value="${g}">${g===bs?"Bugün ("+g+")":g}</option>`).join("");
+    sec.value = j.gun;
+  }
+  let T = {hareketli:0,hareketsiz:0,bos:0};
+  const kap = document.getElementById("saatler");
+  const html = j.saatler.filter(s => s.dk.hareketli+s.dk.hareketsiz+s.dk.bos > 0).reverse().map(s => {
+    T.hareketli += s.dk.hareketli; T.hareketsiz += s.dk.hareketsiz; T.bos += s.dk.bos;
+    const w = k => (s.dk[k]/60*100).toFixed(1);
+    const satir = s.parcalar.slice().reverse().map(p =>
+      `<tr><td>${p.bas} – ${p.bit}</td><td><span class="nokta" style="background:${RENK[p.durum]}"></span>${p.durum}</td><td style="text-align:right">${p.sn<60?p.sn+" sn":Math.round(p.sn/60)+" dk"}</td></tr>`).join("");
+    const id = j.gun + "-" + s.saat;
+    return `<details class="saat" data-id="${id}" ${acik.has(id)?"open":""}><summary><b>${iki(s.saat)}:00</b>
+      <div class="cubuk"><i style="width:${w("hareketli")}%;background:var(--hrk)"></i><i style="width:${w("hareketsiz")}%;background:var(--hsz)"></i><i style="width:${w("bos")}%;background:var(--bos)"></i></div>
+      <span class="dk">${Math.round(s.dk.hareketli)} / ${Math.round(s.dk.hareketsiz)} / ${Math.round(s.dk.bos)} dk</span></summary>
+      <table>${satir}</table></details>`;
+  }).join("");
+  kap.innerHTML = html || '<div class="bos-yok">Bu gün için kayıt yok.</div>';
+  kap.querySelectorAll("details.saat").forEach(d => d.addEventListener("toggle", () => d.open ? acik.add(d.dataset.id) : acik.delete(d.dataset.id)));
+  document.getElementById("t_hrk").textContent = Math.round(T.hareketli);
+  document.getElementById("t_hsz").textContent = Math.round(T.hareketsiz);
+  document.getElementById("t_bos").textContent = Math.round(T.bos);
+}
+
+document.getElementById("gun").addEventListener("change", gecmis);
+canli(); gecmis();
+setInterval(canli, 1000); setInterval(gecmis, 60000);
+</script>
+</body>
+</html>

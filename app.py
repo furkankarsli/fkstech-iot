@@ -11,6 +11,9 @@ from datetime import datetime
 app = Flask(__name__)
 CORS(app)
 
+from wifi_oda import bp as wifi_bp
+app.register_blueprint(wifi_bp)
+
 system_state = {
     "istasyon_1": {
         "gaz": 120,
@@ -33,6 +36,7 @@ system_state = {
 }
 
 API_KEY = "tasarim_projesi_secret_key"
+app.config["WIFI_API_KEY"] = os.environ.get("WIFI_API_KEY", API_KEY)
 DB_FILE = "database.db"
 
 def init_db():
